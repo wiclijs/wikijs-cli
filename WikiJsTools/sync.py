@@ -16,6 +16,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 # from pprint import pprint
+import time
 from typing import cast
 
 from .printer import CommandError, init_console
@@ -51,6 +52,7 @@ def git(repo_path, command: str, *args, **kwargs) -> str | None:
     if capture_output and process.stdout is not None:
         # print(process.stderr, process.stdout)
         return process.stdout.decode('utf8')
+    time.sleep(.1)
     return None
 
 
