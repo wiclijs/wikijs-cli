@@ -14,10 +14,10 @@ __all__ = ['main']
 
 import argparse
 
-from WikiJsTools.Cli import Cli
-from WikiJsTools.WikiJsApi import WikiJsApi
 from WikiJsTools import config as Config
 from WikiJsTools import logging as Logging
+from WikiJsTools.Cli import Cli
+from WikiJsTools.WikiJsApi import WikiJsApi
 
 ####################################################################################################
 
@@ -28,6 +28,7 @@ def main():
         epilog='',
     )
     parser.add_argument('--debug', action='store_true')
+    parser.add_argument('--query', default='')
     args = parser.parse_args()
 
     if args.debug:
@@ -42,4 +43,4 @@ def main():
     api = WikiJsApi(api_url=config.API_URL, api_key=config.API_KEY)
 
     cli = Cli(api)
-    cli.cli(query='')
+    cli.cli(query=args.query)
