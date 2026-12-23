@@ -876,16 +876,20 @@ class Cli:
 
     def sync(self, path: Path | None = None) -> None:
         """Sync on disk"""
-        if path is None:
+        if path is None:  # ruff: ignore[if-else-block-instead-of-if-exp]
             path = Path('.', 'sync')
+        else:
+            path = Path(path).resolve()
         sync.sync(self._api, path)
 
     ##############################################
 
     def sync_asset(self, path: Path | None = None) -> None:
         """Sync assets on disk"""
-        if path is None:
+        if path is None:  # ruff: ignore[if-else-block-instead-of-if-exp]
             path = Path('.', 'sync_asset')
+        else:
+            path = Path(path).resolve()
         sync.sync_asset(self._api, path)
 
     ##############################################
