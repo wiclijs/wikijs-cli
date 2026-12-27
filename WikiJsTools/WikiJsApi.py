@@ -855,6 +855,7 @@ class WikiJsApi:
         # Space (use dashes instead)
         # Period (reserved for file extensions)
         # Unsafe URL characters (such as punctuation marks, quotes, math symbols, etc.)
+        # Fixme: bad should be a list of valid... ???
         return all(c not in ' .,;!?&|+=*^~#%$@{}[]<>\\\'"' for c in path)
 
     ##############################################
