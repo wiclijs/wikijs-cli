@@ -595,7 +595,7 @@ class Cli:
                 has_page = f' : [orange]{_.page.title}[/]' if _.page is not None else ''
                 self.print(f"  [green]{_.name} /[/]{has_page}")
             else:
-                self.print(f"  [blue]{_.name}[/] : [orange]{_.page.title}[/]")  # ty:ignore[unresolved-attribute] / @Todo | None
+                self.print(f"  [blue]{_.name}[/] : [orange]{_.page.title}[/]")  # ty: ignore[missing-union-attribute]
 
     ############################################################################
     #
@@ -789,11 +789,13 @@ class Cli:
         """Move the pages that match the path pattern"""
         # <pattern>/... -> <new_pattern>/...
         # relative page -> folder
+        if old_path.startswith('/'):
+            old_path = old_path[1:]
         dryrun_ = self._to_bool(dryrun)
         # self.print(f"  Move: [green]{old_path}[/] [red]->[/] [blue]{new_path}[/]")
         for page in self._api.list_pages():
             path = str(page.path)
-            if path.startswith(old_path):
+            if path.startswith(old_path):  # Fixme: this code is inefficient
                 dest = path.replace(old_path, new_path)
                 self.print(f"  Move page: [green]{path}[/] [red]->[/] [blue]{dest}[/]")
                 if not dryrun_:
@@ -899,9 +901,9 @@ class Cli:
         """Upload an asset"""
         if self._current_asset_folder is not None:
             asset_folder = cast(AssetFolder, self._current_asset_folder.asset_folder)  # Fixme: cast
-            asset_folder.upload(path, name)  # ty:ignore[unresolved-attribute] / bug ???
+            asset_folder.upload(path, name)  # ty: ignore[missing-attribute]
             # lists asset folder
-            assets = list(asset_folder.list())  # ty:ignore[unresolved-attribute] / bug ???
+            assets = list(asset_folder.list())  # ty: ignore[missing-attribute]
             assets.sort(key=lambda _: _.updated_at, reverse=True)
             self.print(f'[blue]{self._current_asset_folder.path}[/]')
             for asset in assets:
@@ -957,25 +959,25 @@ class Cli:
             for line in page.content.splitlines():
                 start = 0
                 while True:
-                    i = line.find('](', start)
+                    i = line.find(b'](', start)
                     if i != -1:
                         start = i + 2
-                        j = line.find(')', start)
+                        j = line.find(b')', start)
                         if j != -1:
                             path = line[start:j].strip()
-                            if path.startswith('/'):
+                            if path.startswith(b'/'):
                                 path = path[1:]
-                            _ = path.rfind('.')
+                            _ = path.rfind(b'.')
                             extension = path[_:] if _ != -1 else None
-                            if (not re.match('^https?\\://', path)
+                            if (not re.match(b'^https?\\://', path)
                                 and extension not in ('.png', '.jpg', '.webp', '.ods', '.pdf')
                                 and path not in page_paths):
                                 message = f"  [green]{path}[/]{LINESEP}    |{line}"
                                 if path:
-                                    parts = path.split('/')
+                                    parts = path.split(b'/')
                                     name = parts[-1]
                                     for _ in page_paths:
-                                        name2 = _.split('/')[-1]
+                                        name2 = _.split(b'/')[-1]
                                         if name in name2:
                                             message += f"{LINESEP}    [blue]found[/] [green]{_}[/]"
                                     dead_links.append(message)
