@@ -116,7 +116,9 @@ class CustomCompleter(Completer):
         word_before_cursor = get_word_before_cursor(document, separator)
 
         def word_matches(word: str) -> bool:
-            return word.startswith(word_before_cursor)
+            # Fixme: match lower case
+            return word.lower().startswith(word_before_cursor.lower())
+            # return word.startswith(word_before_cursor)
 
         for _ in words:
             if word_matches(_):
