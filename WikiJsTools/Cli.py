@@ -35,6 +35,7 @@ from prompt_toolkit.history import FileHistory
 from prompt_toolkit.shortcuts import ProgressBar
 
 from . import config, sync
+from .completion import TokenType, Token, Tokenizer
 from .printer import STYLE, CommandError, init_console
 from .unicode import usorted_key
 from .WikiJsApi import ApiError, AssetNode, Page, PageHistory, WikiJsApi, WikiNode
@@ -80,7 +81,7 @@ class CustomCompleter(Completer):
 
     ##############################################
 
-    def __init__(self, cli, commands: list[str]) -> None:
+    def __init__(self, cli, commands: list[str], debug: bool = False) -> None:
         self._cli = cli
         self._commands = commands
 
@@ -92,16 +93,31 @@ class CustomCompleter(Completer):
         self.match_middle = False
         self.pattern = None
 
+        if debug:
+            debug_file_path = 'completion-logging.txt'
+            cli.print(f"{LINESEP}[orange]Completion looging [green]{debug_file_path}[/]")
+            self._debug_file = open(debug_file_path, 'w', encoding='utf8')
+            self._debug = True
+        else:
+            self._debug = False
+
     ##############################################
 
-    def _get_word_before_cursor1(self, document, separator: str) -> str:
-        line = document.current_line
+    def __del__(self) -> None:
+        # if hasattr(self, '_debug_file'):
+        if self._debug:
+            self._debug_file.close()
+
+    ##############################################
+
+    def _get_word_before_cursor_sep(self, document, separator: str) -> str:
+        line = document.current_line[:document.cursor_position]
         index = line.rfind(separator)
         # "dump " -> ""
         # "dump /foo/b" -> "b"
         return line[index + 1:]
 
-    def _get_word_before_cursor2(self, document, separator: str) -> str:
+    def _get_word_before_cursor_full(self, document, separator: str) -> str:
         return document.text_before_cursor
 
     # cf. prompt_toolkit/completion/word_completer.py
@@ -136,32 +152,43 @@ class CustomCompleter(Completer):
     ) -> Iterable[Completion]:
         # Get command info
         line = document.current_line.lstrip()
-        # remove multiple spaces
-        line = re.sub(' +', ' ', line)
-        number_of_parameters = line.count(' ')
+        cursor_position = document.cursor_position - (len(document.current_line) - len(line))
+        tokenizer = Tokenizer(document.current_line)
+        token = tokenizer.token_at(cursor_position)
+        number_of_parameters = tokenizer.number_of_spaces
         command = None
         right_word = None
+        parameter_index = None
+        parameter_name = None
         parameter_type = None
-        if number_of_parameters:
-            # words = [_ for _ in line.split(' ') if _]
-            # command = words[0]
-            index = line.rfind(' ')
-            right_word = line[index + 1:]
-            index = line.find(' ')
-            command = line[:index]
-            try:
-                func = getattr(Cli, command)
-                signature = inspect.signature(func)
-                parameters = list(signature.parameters.values())
-                if len(parameters) > 1:
-                    parameter = parameters[number_of_parameters]   # 0 is self
-                    parameter_type = parameter.annotation.__name__   # Fixme: case type alias ???
-            except AttributeError:
-                pass
-        # print(f'Debug: "{command}" | "{right_word}" | {number_of_parameters} | {parameter_type}')
-
         separator = ' '
-        get_word_before_cursor = self._get_word_before_cursor1
+        get_word_before_cursor = self._get_word_before_cursor_sep
+        if token:
+            if token.is_space and cursor_position == token.span[0]:
+                # we are editing previous token
+                token = tokenizer.tokens[token.index - 1]
+            if token.index == 0:
+                # we are editing the command
+                get_word_before_cursor = self._get_word_before_cursor_full
+            elif number_of_parameters:
+                # we are editing a parameter
+                command = tokenizer.tokens[0].text
+                if token.is_word:
+                    parameter_index = token.typed_index
+                    right_word = token.text
+                else:
+                    parameter_index = token.typed_index + 1
+                    right_word = ''
+                try:
+                    func = getattr(Cli, command)
+                    signature = inspect.signature(func)
+                    parameters = list(signature.parameters.values())
+                    if len(parameters) > 1:
+                        parameter = parameters[parameter_index]   # 0 is self
+                        parameter_name = parameter.name
+                        parameter_type = parameter.annotation.__name__   # Fixme: case type alias ???
+                except AttributeError:
+                    pass
 
         def handle_cd(root_path, current_path, right_word, folder: bool) -> list[str]:
             if '/' in right_word:
@@ -179,10 +206,6 @@ class CustomCompleter(Completer):
         if command is None:
             # case "du" -> "dump"
             words = self._commands
-        elif document.current_char == ' ' and document.cursor_position < (len(document.current_line) - 1):
-            # case "du /foo" -> "dump /foo"
-            words = self._commands
-            get_word_before_cursor = self._get_word_before_cursor2
         else:
             # case "dump " -> "dump /foo"
             words = ()
@@ -207,6 +230,24 @@ class CustomCompleter(Completer):
                     # Fixme: 'list[Tag]' type is list
                     # Fixme: tag can have space !
                     words = [_.tag for _ in self._cli._api.tags()]
+
+        if self._debug:
+            message = f"""
+> '{document.current_line}'
+{' ' * (document.cursor_position + 3)}^
+{tokenizer.tokens}
+token: {token}
+number_of_parameters = {number_of_parameters}
+command = '{command}'
+right_word = '{right_word}'
+parameter = #{parameter_index} {parameter_name}<{parameter_type}>
+separator = '{separator}'
+words = {words}
+word before cursor = '{get_word_before_cursor(document, separator)}'
+            """
+            self._debug_file.write(message)
+            self._debug_file.flush()
+
         yield from self._get_completions(document, complete_event, words, separator, get_word_before_cursor)
 
 ####################################################################################################
@@ -237,21 +278,22 @@ class Cli:
     ############################################################################
 
     def __init__(self, api: WikiJsApi) -> None:
+        self._console = init_console()
         self._api = api
         self.COMMANDS = [
             _
             for _ in dir(self)
             if not (_.startswith('_') or _[0].isupper() or _ in ('cli', 'run', 'print'))
         ]
+        self.COMMANDS += ['quit']
         self.COMMANDS.sort()
         # self._completer = WordCompleter(self.COMMANDS)
-        self._completer = CustomCompleter(self, self.COMMANDS)
+        self._completer = CustomCompleter(self, self.COMMANDS, debug=True)
         # ty: using | Node is a mess
         self._page_tree: WikiNode = None  # ty:ignore[invalid-assignment]
         self._current_path: WikiNode = None  # ty:ignore[invalid-assignment]
         self._asset_tree: AssetNode = None  # ty:ignore[invalid-assignment]
         self._current_asset_folder: AssetNode = None  # ty:ignore[invalid-assignment]
-        self._console = init_console()
 
     ##############################################
 
