@@ -827,7 +827,7 @@ class ApiError(NameError):
 
 class WikiJsApi:
 
-    DEFAULT_EXPIRE_TIME = 5 * 60   # s
+    DEFAULT_EXPIRE_TIME = 5 * 60  # s
 
     ##############################################
 
@@ -839,7 +839,8 @@ class WikiJsApi:
             # 'content-type': 'application/json',
         }
         self._expire_time = int(expire_time)
-        self._cache = {_: dict() for _ in ('itree', 'page')}
+        self._cache: dict[str, dict[int, Any]]  # int for timestamp
+        self.reset_cache()
         self.info()
 
     ##############################################
@@ -855,6 +856,11 @@ class WikiJsApi:
         # Period (reserved for file extensions)
         # Unsafe URL characters (such as punctuation marks, quotes, math symbols, etc.)
         return all(c not in ' .,;!?&|+=*^~#%$@{}[]<>\\\'"' for c in path)
+
+    ##############################################
+
+    def reset_cache(self) -> None:
+        self._cache = {_: dict() for _ in ('itree', 'page')}
 
     ##############################################
 
