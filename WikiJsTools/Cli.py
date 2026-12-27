@@ -552,6 +552,35 @@ class Cli:
             path = f"{item.path}{is_folder}"
             self.print(f"[green]{path:60}[/] [blue]{item.title:40}[/] #{item.id}")
 
+    def dirtree(self, path: PagePath | None = None) -> None:
+        """Show directory tree"""
+        def page_tree(id: int, level: int = 0) -> None:
+            indent = ' ' * 2 * level
+            items = self._api.itree(id)
+            items = usorted_key(items, 'path_str')
+            for item in items:
+                if item.isFolder:
+                    name = item.path.name
+                    # if name != item.title:
+                    #     self.print(f"{indent}[green]{name:60}[/] [blue]{item.title:40}[/]")
+                    # else:
+                    #     self.print(f"{indent}[green]{name:60}[/]")
+                    if name == item.title:
+                        self.print(f"{indent}- {name}")
+                    else:
+                        if name.lower() == item.title.lower().replace(' ', '-'):
+                            self.print(f"{indent}- {name} (*)")
+                        else:
+                            self.print(f"{indent}- {name} ({item.title})")
+                    page_tree(item.id, level + 1)
+
+        if path is None or path == '/':
+            page_tree(0)
+        else:
+            path_ = self._absolut_path(path)
+            page = cast(Page, self._api.page(path_))   # locale=
+            page_tree(page.id)  # ty: ignore[invalid-argument-type]
+
     ##############################################
 
     def ls(self) -> None:
