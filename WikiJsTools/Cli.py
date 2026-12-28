@@ -35,7 +35,7 @@ from prompt_toolkit.history import FileHistory
 from prompt_toolkit.shortcuts import ProgressBar
 
 from . import config, sync
-from .completion import TokenType, Token, Tokenizer
+from .completion import Tokenizer, starts_with
 from .printer import STYLE, CommandError, init_console
 from .unicode import usorted_key
 from .WikiJsApi import ApiError, AssetNode, Page, PageHistory, WikiJsApi, WikiNode
@@ -120,6 +120,8 @@ class CustomCompleter(Completer):
     def _get_word_before_cursor_full(self, document, separator: str) -> str:
         return document.text_before_cursor
 
+    ##############################################
+
     # cf. prompt_toolkit/completion/word_completer.py
     def _get_completions(
             self,
@@ -132,9 +134,7 @@ class CustomCompleter(Completer):
         word_before_cursor = get_word_before_cursor(document, separator)
 
         def word_matches(word: str) -> bool:
-            # Fixme: match lower case
-            return word.lower().startswith(word_before_cursor.lower())
-            # return word.startswith(word_before_cursor)
+            return starts_with(word, word_before_cursor)
 
         for _ in words:
             if word_matches(_):

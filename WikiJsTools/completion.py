@@ -6,11 +6,12 @@
 #
 ####################################################################################################
 
-__all__ = ['TokenType', 'Token', 'Tokenizer']
+__all__ = ['TokenType', 'Token', 'Tokenizer', 'starts_with']
 
 ####################################################################################################
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from enum import Enum
 from typing import Final
@@ -96,3 +97,17 @@ class Tokenizer:
             (p for p in self.tokens if p.span[0] <= position < p.span[1]),
             None,
         )
+
+####################################################################################################
+
+def _normalize(text: str) -> str:
+    """Return text with case and accents removed, for comparison only."""
+    # casefold() is a stronger lower(): it also maps "ß" to "ss"
+    decomposed = unicodedata.normalize("NFD", text.casefold())
+    # NFD splits "é" into "e" + a combining accent, which we then drop
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def starts_with(text: str, prefix: str) -> bool:
+    """Case- and accent-insensitive version of str.startswith()."""
+    return _normalize(text).startswith(_normalize(prefix))
