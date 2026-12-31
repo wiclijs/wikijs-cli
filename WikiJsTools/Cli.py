@@ -36,6 +36,7 @@ from prompt_toolkit.shortcuts import ProgressBar
 
 from . import config, sync
 from .completion import Tokenizer, starts_with
+from .node import PathNotFound
 from .printer import STYLE, CommandError, init_console
 from .unicode import usorted_key
 from .WikiJsApi import ApiError, AssetNode, Page, PageHistory, WikiJsApi, WikiNode
@@ -196,7 +197,8 @@ class CustomCompleter(Completer):
                 separator = '/'
             if right_word.startswith('/'):
                 current_path = root_path
-            cwd = current_path.find(right_word)
+            # lookup mode return the last found node instead to raise PathNotFound
+            cwd = current_path.find(right_word, lookup=True)
             if folder:
                 return cwd.folder_names
             else:
@@ -475,10 +477,14 @@ class Cli:
             if not self._current_path.is_root:
                 self._current_path = self._current_path.parent  # ty:ignore[invalid-assignment] / @Todo
         else:
-            if path.startswith('/'):  # noqa: SIM108
-                _ = self._page_tree.find(path[1:])
-            else:
-                _ = self._current_path.find(path)
+            try:
+                if path.startswith('/'):  # noqa: SIM108
+                    _ = self._page_tree.find(path[1:])
+                else:
+                    _ = self._current_path.find(path)
+            except PathNotFound:
+                self.print(f"[red]Invalid path [blue]{path}[/]")
+                return
             _ = cast(WikiNode, _)
             if _.is_leaf:
                 self.print(f"[red]Error: [/] [blue]{path}[/] [red]is not a folder[/]")

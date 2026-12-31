@@ -6,7 +6,7 @@
 #
 ####################################################################################################
 
-__all__ = ['Node']
+__all__ = ['Node', 'PathNotFound']
 
 ####################################################################################################
 
@@ -14,6 +14,11 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath
 
 from .unicode import usorted, usorted_key
+
+####################################################################################################
+
+class PathNotFound(NameError):
+    pass
 
 ####################################################################################################
 
@@ -112,20 +117,25 @@ class Node:
 
     ##############################################
 
-    def _find_impl(self, path: list[str]) -> 'Node':
+    def _find_impl(self, path: list[str], lookup: bool = False) -> 'Node':
+        # lookup is used for completion
         if path:
             _ = path.pop()
-            if _ in self:
-                return self[_]._find_impl(path)
-        #     else:
-        #         return self
-        # else:
+            try:
+                return self[_]._find_impl(path, lookup=lookup)
+            except KeyError as e:
+                if not lookup:
+                    raise e
         return self
 
-    def find(self, path: str) -> 'Node':
+    def find(self, path: str, lookup: bool = False) -> 'Node':
+        # Fixme: path is str, why bool ?
         it = reversed(str(path).split('/'))
         path_ = list(filter(bool, it))
-        return self._find_impl(path_)
+        try:
+            return self._find_impl(path_, lookup)
+        except KeyError as e:
+            raise PathNotFound(path) from e
 
     ##############################################
 
