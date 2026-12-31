@@ -867,11 +867,12 @@ class Cli:
             self.print("[red]Error: rename ?[/]")
         self._move_impl(path, new_path, dryrun=dryrun)
 
-    def moves(self, path: PagePath, new_path: PageFolder, dryrun: str = 'False') -> None:
-        """Move a page to a subfolder"""
-        # Fixme: completion
-        dst = str(PurePosixPath(path).parent / new_path)
-        self._move_impl(path, dst, dryrun=dryrun)
+    # Fixme: move supports relative path
+    # def moves(self, path: PagePath, new_path: PageFolder, dryrun: str = 'False') -> None:
+    #     """Move a page to a subfolder"""
+    #     # Fixme: completion
+    #     dst = str(PurePosixPath(path).parent / new_path)
+    #     self._move_impl(path, dst, dryrun=dryrun)
 
     def rename(self, path: PagePath, new_path: PagePath, dryrun: str = 'False') -> None:
         """Rename a page"""
