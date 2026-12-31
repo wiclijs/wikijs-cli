@@ -45,9 +45,20 @@ LINESEP = os.linesep
 
 # Fixme: how to solve parent childs ???
 class WikiNode(Node):
+
+    ##############################################
+
     def __init__(self, name: str = '', page: type['Page'] | None = None) -> None:
         super().__init__(name)
         self.page: type['Page'] | None = page  # Fixme: ty @Todo
+
+    ##############################################
+
+    @property
+    def is_zombie_folder(self) -> bool:
+        return self.is_leaf and self.page is None
+
+####################################################################################################
 
 class AssetNode(Node):
     def __init__(self, name: str = '', asset_folder: type['AssetFolder'] | None = None) -> None:
@@ -842,6 +853,7 @@ class WikiJsApi:
         self._cache: dict[str, dict[int, Any]]  # int for timestamp
         self.reset_cache()
         self.info()
+        self._root: WikiNode | None = None
 
     ##############################################
 
@@ -1149,7 +1161,28 @@ class WikiJsApi:
         data = self.query_wikijs(query)
         # pprint(data)
         _ = cast(dict, xpath(data, 'data/pages/move/responseResult'))
-        return ResponseResult(**_)
+        rc = ResponseResult(**_)
+        if self._root is not None and rc.succeeded:
+            page_node = self._root.find(page.path_str)
+            parent = cast(WikiNode, page_node.parent)
+            print(f"delete child {page.path_str}")
+            parent.delete_child(page_node)
+            page = self.page(path)
+            # Fixme: more efficient ???
+            print(f"Register page {page.path_str}")
+            self._register_page(page)
+            # Remove empty folders
+            while True:
+                # Fixme: ty ???
+                if parent.is_zombie_folder:  # ty: ignore[missing-union-attribute]
+                    parent2 = parent.parent  # ty: ignore[missing-union-attribute]
+                    if parent2 is not None:
+                        print(f"Remove empty folder {parent.name}")  # ty: ignore[missing-union-attribute]
+                        parent2.delete_child(parent)  # ty: ignore[invalid-argument-type, missing-argument, missing-union-attribute]
+                        parent = parent2
+                else:
+                    break
+        return rc
 
     ############################################################################
     #
@@ -1229,38 +1262,36 @@ class WikiJsApi:
 
     ##############################################
 
+    def _register_page(self, page: Page) -> None:
+        # print('-'*10)
+        # print(f"@{page.locale} {page.path}")
+        path = page.split_path
+        parent = cast(WikiNode, self._root)  # Fixme:
+        # / dir1 / dir2 / ... / page
+        for _ in path:
+            try:
+                node = parent[_]
+            except KeyError:
+                # add directory
+                node = WikiNode(_)
+                parent.add_child(node)
+            # print(f'{parent} // {node}')
+            parent = node
+        # parent is leaf
+        cast(WikiNode, parent).page = page  # ty: ignore[invalid-assignment]
+
     def build_page_tree(self, progress_bar_cls) -> WikiNode:
         # Runnning time is proportionnal to the number of pages
-        root = WikiNode()
-
-        def process_page(page: Page) -> None:
-            # print('-'*10)
-            # print(f"@{page.locale} {page.path}")
-            path = page.split_path
-            parent = root
-            # / dir1 / dir2 / ... / page
-            for _ in path:
-                try:
-                    node = parent[_]
-                except KeyError:
-                    # add directory
-                    node = WikiNode(_)
-                    parent.add_child(node)
-                # print(f'{parent} // {node}')
-                parent = node
-            # parent is leaf
-            cast(WikiNode, parent).page = page
-
+        self._root = WikiNode()
         pages = self.list_pages()
         if progress_bar_cls is not None:
             with progress_bar_cls() as pb:
                 for page in pb(pages, total=self._number_of_pages):
-                    process_page(page)
+                    self._register_page(page)
         else:
             for page in pages:
-                process_page(page)
-
-        return root
+                self._register_page(page)
+        return self._root
 
     ##############################################
 

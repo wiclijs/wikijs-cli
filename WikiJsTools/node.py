@@ -107,6 +107,9 @@ class Node:
             self._childs[child.name] = child
             child.parent = self
 
+    def delete_child(self, child: 'Node') -> None:
+        del self._childs[child.name]
+
     ##############################################
 
     def __getitem__(self, name: str) -> 'Node':
