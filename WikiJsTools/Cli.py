@@ -305,8 +305,12 @@ class Cli:
         #         return False
         # print(f"|{command}|{argument}|")
         try:
-            if command == 'quit':
-                return False
+            match command:
+                case 'quit':
+                    return False
+                case '..':
+                    command = 'cd'
+                    argument = ['..']
             method = getattr(self, command)
             try:
                 method(*argument)
